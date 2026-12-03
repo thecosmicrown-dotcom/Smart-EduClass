@@ -15,19 +15,13 @@
       <h1>Belajar, mengajar,<br><span>dan bertumbuh.</span></h1>
       <p class="muted">Prototype pengujian fitur. Semua data awal dikosongkan.</p>
       <form id="loginForm">
-        <label for="username">Username</label>
-        <input id="username" name="username" autocomplete="username" placeholder="Masukkan username" required>
+        <label for="username">Email</label>
+        <input id="username" name="email" type="email" autocomplete="username" placeholder="Masukkan email terdaftar" required>
         <label for="password">Kata sandi</label>
         <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
-        <label for="role">Masuk sebagai</label>
-        <select id="role" required>
-          <option value="admin">Admin</option>
-          <option value="guru">Guru</option>
-          <option value="siswa">Siswa</option>
-        </select>
         <button class="primary full" type="submit">Masuk ke Prototype <span>→</span></button>
       </form>
-      <div class="login-note"><span class="status-dot"></span> Login demo · Akun khusus akan diatur saat backend dibuat</div>
+      <div class="login-note"><span class="status-dot"></span> Login aman melalui Supabase</div>
     </section>
     <aside class="login-art">
       <div class="orb orb-one"></div><div class="orb orb-two"></div>
@@ -58,6 +52,7 @@
     <nav id="mobileNav" class="mobile-nav"></nav>
     <div id="toast" class="toast" role="status"></div>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>
