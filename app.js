@@ -2,10 +2,8 @@ const $=s=>document.querySelector(s);
 const SUPABASE_URL = "https://zuuzrudntfznajsntgsf.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_j848GSl6_VJP_sS3nmSqGw_OEY6m1iK";
 
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
+if (!window.supabase?.createClient) { throw new Error("Library Supabase gagal dimuat. Periksa koneksi internet."); }
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const menus={
  admin:[["UTAMA",[["dashboard","⌂","Dashboard"],["accounts","♙","Manajemen Akun"]]],["AKADEMIK",[["classes","▦","Kelas"],["subjects","▤","Mata Pelajaran"],["schedules","◷","Jadwal"],["attendance","✓","Absensi"],["grades","★","Nilai & Raport"]]],["OPERASIONAL",[["payments","＄","Pembayaran"],["membership","◇","Membership"]]]],
  guru:[["UTAMA",[["dashboard","⌂","Dashboard"],["classes","▦","Kelas Saya"]]],["PEMBELAJARAN",[["attendance","✓","Absensi"],["grades","★","Penilaian"],["materials","▤","Materi"],["exams","✎","Ujian"],["assignments","▣","Tugas"],["progress","↗","Perkembangan"]]]],
@@ -26,7 +24,6 @@ function dashboard(){let intro=currentRole==="admin"?"Pantau dan kelola seluruh 
 let stats=currentRole==="admin"?[["Total Siswa",data.students.length,"♙","Data siswa terdaftar"],["Total Guru",data.teachers.length,"♟","Data guru terdaftar"],["Total Kelas",data.classes.length,"▦","Kelas aktif"],["Mata Pelajaran",data.subjects.length,"▤","Daftar mata pelajaran"]]:currentRole==="guru"?[["Kelas Saya",0,"▦","Belum ada kelas"],["Siswa",0,"♙","Belum ada siswa"],["Materi",0,"▤","Belum ada materi"],["Tugas",0,"▣","Belum ada tugas"]]:[["Jadwal",0,"◷","Belum ada jadwal"],["Kehadiran",0,"✓","Belum ada catatan"],["Nilai",0,"★","Belum ada nilai"],["Materi",0,"▤","Belum ada materi"]];
 return `<div class="welcome-card"><h2>Halo, ${displayName} 👋</h2><p>${intro} Prototype ini dimulai tanpa data contoh agar setiap fitur dapat diuji dari kondisi kosong.</p></div><div class="stat-grid">${stats.map(x=>stat(...x)).join("")}</div><div class="two-col"><section class="panel"><h3>Aktivitas Terbaru</h3><p class="panel-sub">Ringkasan aktivitas sistem</p>${emptyBox("Belum ada aktivitas","Aktivitas akan tercatat setelah fitur digunakan.","◷")}</section><section class="panel"><h3>Akses Cepat</h3><p class="panel-sub">Pilih fitur yang ingin diuji</p><div class="quick-grid">${menus[currentRole].flatMap(x=>x[1]).slice(0,4).map(([id,icon,label])=>`<button class="quick-action" data-quick="${id}"><span>${icon}</span>${label}</button>`).join("")}</div></section></div>`}
 const config={
- accounts:{headers:["Nama","Peran","Email","Status"],fields:[["name","Nama lengkap"],["role","Peran","select","Admin,Guru,Siswa"],["email","Email"],["status","Status","select","Aktif,Nonaktif"]],add:"Tambah Akun",key:"accounts"},
  accounts:{headers:["Nama","Peran","Email","Status"],fields:[["name","Nama lengkap"],["email","Email"],["role","Peran","select","Admin,Guru,Siswa"]],add:"Tambah Akun",key:"accounts"},
  classes:{headers:["Nama Kelas","Jenjang","Wali Kelas","Jumlah Siswa"],fields:[["name","Nama kelas"],["level","Jenjang","select","SD,SMP,SMA"],["teacher","Wali kelas"]],add:"Tambah Kelas",key:"classes"},
  subjects:{headers:["Mata Pelajaran","Kode","Jenjang"],fields:[["name","Nama mata pelajaran"],["code","Kode mapel"],["level","Jenjang","select","SD,SMP,SMA"]],add:"Tambah Mapel",key:"subjects"},
@@ -53,6 +50,21 @@ $("#tableBody")?.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{dat
 function openForm(c){let fields=c.fields.map(([id,label,type="text",opts=""])=>`<div class="field"><label>${label}</label>${type==="select"?`<select name="${id}" required><option value="">Pilih ${label.toLowerCase()}</option>${opts.split(",").map(o=>`<option>${o}</option>`).join("")}</select>`:`<input name="${id}" type="${type}" placeholder="${label}" ${id==="score"||id==="amount"?"min='0'":""} required>`}</div>`).join("");
 let wrap=document.createElement("div");wrap.className="modal-backdrop";wrap.id="modalBackdrop";wrap.innerHTML=`<form class="modal" id="recordForm"><div class="modal-head"><h3>${c.add}</h3><button type="button" class="close" id="closeModal">×</button></div><div class="form-grid">${fields}</div><div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Batal</button><button class="primary" type="submit">Simpan</button></div></form>`;document.body.appendChild(wrap);
 const close=()=>wrap.remove();$("#closeModal").onclick=close;$("#cancelModal").onclick=close;$("#recordForm").onsubmit=e=>{e.preventDefault();let obj=Object.fromEntries(new FormData(e.target).entries());(data[c.key]||(data[c.key]=[])).push(obj);close();renderPage();showToast("Data berhasil ditambahkan (tersimpan sementara di sesi ini)")}}
+// Data awal dari Supabase. Tidak membuat data contoh dan tidak mengubah tabel.
+async function loadDashboardData(){
+  const jobs=[
+    ["Students","students"],["teachers","teachers"],["classes","classes"],["subjects","subjects"],
+    ["class_schedule","schedules"],["grades","grades"],["materials","materials"],["exams","exams"],
+    ["assignments","assignments"],["payments","payments"],["membership","membership"],["learning_progress","progress"]
+  ];
+  for(const [table,key] of jobs){
+    const {data:rows,error}=await supabaseClient.from(table).select("*").limit(200);
+    if(!error) data[key]=rows||[];
+    else console.warn("Tidak dapat membaca "+table+":",error.message);
+  }
+  if(currentRole==="admin") renderPage();
+}
+
 $("#loginForm").onsubmit=async e=>{
   e.preventDefault();
 
@@ -84,9 +96,10 @@ $("#loginForm").onsubmit=async e=>{
     }
 
     enterApp(role,profile.full_name||email);
+    await loadDashboardData();
 
   }catch(error){
-    alert("LOGIN GAGAL: "+error.message);
+    showToast("Login gagal: "+(error.message||"Periksa email dan kata sandi"));
   }
 };
 $("#logoutButton").onclick=async()=>{
