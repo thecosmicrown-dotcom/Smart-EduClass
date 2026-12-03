@@ -1,4 +1,11 @@
 const $=s=>document.querySelector(s);
+const SUPABASE_URL = "https://zuuzrudntfznajsntgsf.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_j848GSl6_VJP_sS3nmSqGw_OEY6m1iK";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
 const menus={
  admin:[["UTAMA",[["dashboard","⌂","Dashboard"],["accounts","♙","Manajemen Akun"]]],["AKADEMIK",[["classes","▦","Kelas"],["subjects","▤","Mata Pelajaran"],["schedules","◷","Jadwal"],["attendance","✓","Absensi"],["grades","★","Nilai & Raport"]]],["OPERASIONAL",[["payments","＄","Pembayaran"],["membership","◇","Membership"]]]],
  guru:[["UTAMA",[["dashboard","⌂","Dashboard"],["classes","▦","Kelas Saya"]]],["PEMBELAJARAN",[["attendance","✓","Absensi"],["grades","★","Penilaian"],["materials","▤","Materi"],["exams","✎","Ujian"],["assignments","▣","Tugas"],["progress","↗","Perkembangan"]]]],
@@ -46,15 +53,50 @@ $("#tableBody")?.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{dat
 function openForm(c){let fields=c.fields.map(([id,label,type="text",opts=""])=>`<div class="field"><label>${label}</label>${type==="select"?`<select name="${id}" required><option value="">Pilih ${label.toLowerCase()}</option>${opts.split(",").map(o=>`<option>${o}</option>`).join("")}</select>`:`<input name="${id}" type="${type}" placeholder="${label}" ${id==="score"||id==="amount"?"min='0'":""} required>`}</div>`).join("");
 let wrap=document.createElement("div");wrap.className="modal-backdrop";wrap.id="modalBackdrop";wrap.innerHTML=`<form class="modal" id="recordForm"><div class="modal-head"><h3>${c.add}</h3><button type="button" class="close" id="closeModal">×</button></div><div class="form-grid">${fields}</div><div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Batal</button><button class="primary" type="submit">Simpan</button></div></form>`;document.body.appendChild(wrap);
 const close=()=>wrap.remove();$("#closeModal").onclick=close;$("#cancelModal").onclick=close;$("#recordForm").onsubmit=e=>{e.preventDefault();let obj=Object.fromEntries(new FormData(e.target).entries());(data[c.key]||(data[c.key]=[])).push(obj);close();renderPage();showToast("Data berhasil ditambahkan (tersimpan sementara di sesi ini)")}}
-$("#loginForm").onsubmit=e=>{
- e.preventDefault();
- const username=$("#username").value.trim();
- const password=$("#password").value;
- if(!username||!password){showToast("Masukkan username dan kata sandi terlebih dahulu");return}
- // Prototype UI only: kredensial belum diverifikasi server. Autentikasi khusus akan dibuat saat backend dihubungkan.
- enterApp($("#role").value,username);
+$("#loginForm").onsubmit=async e=>{
+  e.preventDefault();
+
+  const email=$("#username").value.trim();
+  const password=$("#password").value;
+
+  try{
+    const {data:authData,error:authError}=
+      await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+
+    if(authError) throw authError;
+
+    const {data:profile,error:profileError}=
+      await supabaseClient
+        .from("profiles")
+        .select("full_name,role")
+        .eq("id",authData.user.id)
+        .single();
+
+    if(profileError) throw profileError;
+
+    const role=String(profile.role).toLowerCase();
+
+    if(!["admin","guru","siswa"].includes(role)){
+      throw new Error("Peran akun tidak valid");
+    }
+
+    enterApp(role,profile.full_name||email);
+
+  }catch(error){
+    alert("LOGIN GAGAL: "+error.message);
+  }
 };
-$("#logoutButton").onclick=()=>{$("#appView").classList.add("hidden");$("#loginView").classList.remove("hidden");$(".sidebar").classList.remove("open")};
+$("#logoutButton").onclick=async()=>{
+  await supabaseClient.auth.signOut();
+  $("#appView").classList.add("hidden");
+  $("#loginView").classList.remove("hidden");
+  $(".sidebar").classList.remove("open");
+  $("#username").value="";
+  $("#password").value="";
+};
 $("#menuToggle").onclick=()=>$(".sidebar").classList.toggle("open");
 $("#brandHome").onclick=()=>go("dashboard");$("#profileButton").onclick=()=>go(currentRole==="siswa"?"profile":"dashboard");
 
