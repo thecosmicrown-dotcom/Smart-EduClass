@@ -47,9 +47,51 @@ function renderNav(){let html="";menus[currentRole].forEach(([g,items])=>{html+=
 function stat(l,v,ic,f){return `<div class="stat-card"><div class="stat-top"><span>${l}</span><span class="stat-icon">${ic}</span></div><div class="stat-value">${v}</div><div class="stat-foot">${f}</div></div>`}
 function emptyBox(t,d,ic="▤"){return `<div class="empty-state"><div class="empty-icon">${ic}</div><b>${t}</b>${d}</div>`}
 function dashboard(){const stats=currentRole==="admin"?[["Total Siswa",data.students.length,"♙","Data siswa"],["Total Guru",data.teachers.length,"♟","Data guru"],["Total Kelas",data.classes.length,"▦","Data kelas"],["Mata Pelajaran",data.subjects.length,"▤","Data mapel"]]:[["Kelas",data.classes.length,"▦","Data yang dapat diakses"],["Materi",data.materials.length,"▤","Materi tersedia"],["Ujian",data.exams.length,"✎","Ujian tersedia"],["Nilai",data.grades.length,"★","Data nilai"]];return `<div class="welcome-card"><h2>Halo, ${esc(displayName)} 👋</h2><p>${currentRole==="admin"?"Pantau dan kelola aktivitas lembaga.":currentRole==="guru"?"Kelola kegiatan mengajar dan penilaian.":"Akses kegiatan dan hasil belajarmu."} Data ditampilkan langsung dari database sesuai izin akun.</p></div><div class="stat-grid">${stats.map(x=>stat(...x)).join("")}</div><section class="panel"><h3>Status koneksi</h3><p class="panel-sub">Data berhasil dimuat dari Supabase sesuai kebijakan akses akun.</p>${emptyBox("Koneksi aktif","Dashboard menggunakan data database.","✓")}</section>`}
-function listPage(page){const s=specs[page];if(!s)return simplePage(page);const rows=data[page]||[];const canWrite=currentRole==="admin"||(currentRole==="guru"&&!['membership','payments'].includes(page));const heads=s.columns.map(c=>`<th>${c[1]}</th>`).join("");const body=rows.length?rows.map(r=>`<tr>${s.columns.map(c=>`<td>${esc(displayVal(r,c))}</td>`).join("")}<td>${canWrite?`<button class="secondary" data-del="${esc(r.id)}">Hapus</button>`:"—"}</td></tr>`).join(""):`<tr><td colspan="${s.columns.length+1}" class="empty-row">Belum ada data atau data tidak dapat diakses.</td></tr>`;return `<div class="toolbar"><input class="search-input" id="tableSearch" placeholder="Cari data...">${canWrite?`<button class="primary" id="addRecord">＋ Tambah ${s.title}</button>`:""}</div><div class="table-wrap"><table class="data-table"><thead><tr>${heads}<th>Aksi</th></tr></thead><tbody id="tableBody">${body}</tbody></table></div>`}
+
+function listPage(page){
+ const s=specs[page];
+ if(!s)return simplePage(page);
+
+ const rows=data[page]||[];
+ const canWrite=currentRole==="admin"||
+  (currentRole==="guru"&&!['membership','payments'].includes(page));
+
+ const heads=s.columns.map(c=>`<th>${c[1]}</th>`).join("");
+
+ const body=rows.length?rows.map(r=>{
+  const cells=s.columns.map(c=>`<td>${esc(displayVal(r,c))}</td>`).join("");
+
+  const materialAction=page==="materials"&&r.material_url
+   ?`<button class="primary" data-open-material="${esc(r.material_url)}">Buka Materi</button>`
+   : "—";
+
+  const action=page==="materials"
+   ?materialAction
+   :(canWrite?`<button class="secondary" data-del="${esc(r.id)}">Hapus</button>`:"—");
+
+  return `<tr>${cells}<td>${action}</td></tr>`;
+ }).join("")
+ :`<tr><td colspan="${s.columns.length+1}" class="empty-row">Belum ada data atau data tidak dapat diakses.</td></tr>`;
+
+ return `
+ <div class="toolbar">
+  <input class="search-input" id="tableSearch" placeholder="Cari data...">
+  ${canWrite?`<button class="primary" id="addRecord">＋ Tambah ${s.title}</button>`:""}
+ </div>
+ <div class="table-wrap">
+  <table class="data-table">
+   <thead><tr>${heads}<th>Aksi</th></tr></thead>
+   <tbody id="tableBody">${body}</tbody>
+  </table>
+ </div>`;
+}
 function simplePage(p){if(p==="profile")return `<section class="panel"><h3>Profil Saya</h3><p>${esc(displayName)} · ${esc(roleName())}</p></section>`;if(p==="report")return `<section class="panel"><h3>Raport Semester</h3>${emptyBox("Raport berdasarkan data nilai","Data nilai dapat dilihat pada menu Nilai Harian.")}</section>`;if(p==="accounts")return `<section class="panel"><h3>Manajemen Akun</h3>${emptyBox("Pengelolaan akun melalui server aman","Pembuatan akun Auth tidak dilakukan dari browser menggunakan publishable key.")}</section>`;return `<section class="panel"><h3>${titles[p]||p}</h3>${emptyBox("Fitur belum tersedia","Tabel atau relasi fitur ini belum dapat dipastikan aman untuk operasi ini.")}</section>`}
-function renderPage(){const p=currentPage;const html=`<div class="page-head"><div><h1>${titles[p]||"Dashboard"}</h1><p>${descriptions[p]||"Selamat datang di SMART EDU CLASS."}</p></div><div class="page-actions">${p!=="dashboard"?'<button class="secondary" id="backDashboard">← Dashboard</button>':""}</div></div>`+(p==="dashboard"?dashboard():specs[p]?listPage(p):simplePage(p));$("#pageContent").innerHTML=html;$("#backDashboard")?.addEventListener("click",()=>go("dashboard"));$("#addRecord")?.addEventListener("click",()=>openForm(p));$("#tableSearch")?.addEventListener("input",e=>{$("#tableBody").querySelectorAll("tr").forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(e.target.value.toLowerCase())?"":"none")});$("#tableBody")?.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteRow(p,b.dataset.del))}
+function renderPage(){const p=currentPage;const html=`<div class="page-head"><div><h1>${titles[p]||"Dashboard"}</h1><p>${descriptions[p]||"Selamat datang di SMART EDU CLASS."}</p></div><div class="page-actions">${p!=="dashboard"?'<button class="secondary" id="backDashboard">← Dashboard</button>':""}</div></div>`+(p==="dashboard"?dashboard():specs[p]?listPage(p):simplePage(p));$("#pageContent").innerHTML=html;$("#backDashboard")?.addEventListener("click",()=>go("dashboard"));$("#addRecord")?.addEventListener("click",()=>openForm(p));$("#tableSearch")?.addEventListener("input",e=>{$("#tableBody").querySelectorAll("tr").forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(e.target.value.toLowerCase())?"":"none")});$("#tableBody")?.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteRow(p,b.dataset.del));
+$("#tableBody")?.querySelectorAll("[data-open-material]").forEach(b=>b.onclick=()=>{
+ const url=b.dataset.openMaterial;
+ if(/^https?:\/\//i.test(url))window.open(url,"_blank","noopener");
+ else toast("Tautan materi tidak valid.");
+});
 async function go(p){currentPage=p;renderNav();renderPage();if(p==="classes"){const {data:rows,error}=await db.from("classes").select("*").order("created_at",{ascending:false}).limit(500);if(error){toast("Gagal memuat kelas: "+error.message);console.error("Classes query:",error);return}data.classes=rows||[];renderPage()}}
 function openForm(page){const s=specs[page];const fields=s.fields.map(f=>{let el;if(f.ref){const arr=data[f.ref]||[];const label=x=>{
  if(f.ref==="students")return x.full_name||x.name||x.email||"Siswa";
