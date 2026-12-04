@@ -40,7 +40,27 @@ function refLabel(type,id){
 
  return row.full_name||row.class_name||row.subject_name||row.package_name||row.email||"Data";
 }
-function displayVal(row,col){const [key,label,ref]=col;return ref?refLabel(ref,row[key]):(row[key]??"—")}
+
+function displayVal(row,col){
+ const [key,label,ref]=col;
+
+ if(ref==="subject"){
+  const item=data.subjects.find(x=>String(x.id)===String(row[key]));
+  return item?.subject_name||"—";
+ }
+
+ if(ref==="class"){
+  const item=data.classes.find(x=>String(x.id)===String(row[key]));
+  return item?.class_name?.trim()||"—";
+ }
+
+ if(ref==="teacher"){
+  const item=data.teachers.find(x=>String(x.id)===String(row[key]));
+  return item?.full_name||item?.name||"—";
+ }
+
+ return ref?refLabel(ref,row[key]):(row[key]??"—");
+}
 async function loadAll(){const jobs={students:"Students",teachers:"teachers",classes:"classes",subjects:"subjects",schedules:"class_schedule",attendance:"attedance",grades:"grades",materials:"materials",exams:"exams",assignments:"assignments",payments:"payments",membership:"membership",progress:"learning_progress",enrollments:"enrollments",submissions:"exam_submissions"};const results=await Promise.all(Object.entries(jobs).map(async([k,t])=>{const {data:d,error}=await db.from(t).select("*").limit(500);if(error){console.error("Load "+t,error);if(k==="classes")data.classes=[];return [k,[]]}return [k,d||[]]}));results.forEach(([k,v])=>data[k]=v);if(currentRole==="admin"&&currentPage==="classes"&&data.classes.length===0){const {data:check,error}=await db.from("classes").select("id,class_name").limit(5);if(error){toast("Gagal membaca kelas: "+error.message)}else if(check?.length){data.classes=check;renderPage()}else{toast("Pembacaan berhasil, tetapi akun ini tidak menerima baris kelas.")}}}
 function enterApp(role,name){currentRole=role;displayName=name||"Pengguna";$("#loginView").classList.add("hidden");$("#appView").classList.remove("hidden");$("#roleChip").textContent=role.toUpperCase();$("#sideName").textContent=displayName;$("#sideRole").textContent=roleName();$("#sideAvatar").textContent=displayName[0].toUpperCase();$("#profileButton").textContent=displayName[0].toUpperCase();renderNav();go("dashboard")}
 function renderNav(){let html="";menus[currentRole].forEach(([g,items])=>{html+=`<div class="nav-label">${g}</div>`;items.forEach(([id,ic,l])=>html+=`<button class="nav-item ${id===currentPage?"active":""}" data-page="${id}"><span class="nav-icon">${ic}</span>${l}</button>`)});$("#sideNav").innerHTML=html;$("#sideNav").querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{go(b.dataset.page);$(".sidebar").classList.remove("open")});const flat=menus[currentRole].flatMap(x=>x[1]);$("#mobileNav").innerHTML=flat.slice(0,5).map(([id,ic,l])=>`<button data-page="${id}" class="${id===currentPage?"active":""}"><span>${ic}</span>${l}</button>`).join("");$("#mobileNav").querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>go(b.dataset.page))}
